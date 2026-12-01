@@ -1,0 +1,29 @@
+name: Verify Radi Aladawi Whiteboard Live Link
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/verify-radi-whiteboard.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify direct HTML page
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL="https://raw.githack.com/Ahmed80ahmed/Ahmed80ahmed/main/teacher-radi-aladawi/index.html"
+          curl --location --fail --silent --show-error --retry 5 --retry-delay 2 --max-time 30 --dump-header /tmp/headers.txt "$URL" -o /tmp/page.html
+          grep -qi 'content-type: text/html' /tmp/headers.txt
+          grep -q 'أ/ راضي العدوي' /tmp/page.html
+          grep -q '0590635651' /tmp/page.html
+          grep -q 'font-size:clamp(1.28rem' /tmp/page.html
+          grep -q 'id="btn-file-move"' /tmp/page.html
+          test "$(wc -c < /tmp/page.html)" -gt 300000
+          echo "HTTP_HEADERS"
+          grep -Ei '^(HTTP/|content-type:)' /tmp/headers.txt || true
+          echo "PAGE_SIZE=$(wc -c < /tmp/page.html)"
+          echo "RADI_WHITEBOARD_DIRECT_LINK_VERIFIED"
