@@ -1,0 +1,30 @@
+name: Verify Mohamed Elshehat Elhosary Whiteboard Live Link
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/verify-mohamed-elshehat-elhosary.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify HTML link, identity and features
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL="https://raw.githack.com/Ahmed80ahmed/Ahmed80ahmed/main/teacher-mohamed-elshehat-elhosary/index.html"
+          curl --location --fail --silent --show-error --retry 5 --retry-delay 2 --max-time 30 --dump-header /tmp/headers.txt "$URL" -o /tmp/page.html
+          grep -qi 'content-type: text/html' /tmp/headers.txt
+          grep -q 'أ/ محمد الشحات الحصري' /tmp/page.html
+          grep -q '0562986056' /tmp/page.html
+          grep -q 'id="btn-file-move"' /tmp/page.html
+          grep -q 'id="schoolLogoImg"' /tmp/page.html
+          grep -q 'font-weight:900!important' /tmp/page.html
+          test "$(wc -c < /tmp/page.html)" -gt 300000
+          echo "HTTP_HEADERS"
+          grep -Ei '^(HTTP/|content-type:)' /tmp/headers.txt || true
+          echo "PAGE_SIZE=$(wc -c < /tmp/page.html)"
+          echo "MOHAMED_ELSHEHAT_ELHOSARY_WHITEBOARD_URL_VERIFIED"
