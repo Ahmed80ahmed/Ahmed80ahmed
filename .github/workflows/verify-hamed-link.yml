@@ -1,0 +1,28 @@
+name: Verify Hamed Whiteboard Live Link
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/verify-hamed-link.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Test direct HTML page
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL="https://raw.githack.com/Ahmed80ahmed/Ahmed80ahmed/main/teacher-hamed-halabi/index.html"
+          curl --location --fail --silent --show-error --retry 3 --retry-delay 2 --max-time 25 --dump-header /tmp/headers.txt "$URL" -o /tmp/page.html
+          echo "HTTP_HEADERS"
+          grep -Ei '^(HTTP/|content-type:|content-length:)' /tmp/headers.txt || true
+          echo "PAGE_SIZE=$(wc -c < /tmp/page.html)"
+          grep -q 'سبورة أ/ حامد حلبي' /tmp/page.html
+          grep -q '0510651244' /tmp/page.html
+          grep -q 'id="btn-file-move"' /tmp/page.html
+          test "$(wc -c < /tmp/page.html)" -gt 300000
+          grep -qi 'content-type: text/html' /tmp/headers.txt
+          echo "WHITEBOARD_DIRECT_LINK_VERIFIED"
