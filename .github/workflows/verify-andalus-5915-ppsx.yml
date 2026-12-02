@@ -1,0 +1,38 @@
+name: Verify Andalus Whiteboard 5.9.15 PPTX PPSX Direct Link
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/verify-andalus-5915-ppsx.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify online page serves HTML and PPSX functionality
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL="https://raw.githack.com/Ahmed80ahmed/Ahmed80ahmed/main/alandalus-whiteboard-5-9-15/index.html"
+          curl -L --fail --silent --show-error --retry 5 --retry-delay 2 --max-time 50 -D /tmp/h.txt "$URL" -o /tmp/app.html
+          grep -qi 'content-type: text/html' /tmp/h.txt
+          grep -q 'PPTX / PPSX' /tmp/app.html
+          grep -q 'application/vnd.openxmlformats-officedocument.presentationml.slideshow' /tmp/app.html
+          grep -q 'zip.file(' /tmp/app.html
+          grep -q "originalExt" /tmp/app.html
+          grep -q 'quranStartTeaching' /tmp/app.html
+          grep -q 'window.importBoardVideo' /tmp/app.html
+          grep -q 'getDisplayMedia' /tmp/app.html
+          ! grep -q 'pptNativePanel' /tmp/app.html
+          test "$(wc -c < /tmp/app.html)" -gt 600000
+          node <<'NODE'
+          const fs=require('node:fs'),vm=require('node:vm');
+          const html=fs.readFileSync('/tmp/app.html','utf8');
+          const scripts=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(x=>x[1]).filter(Boolean);
+          if(scripts.length<6)throw Error('Insufficient inline scripts');
+          scripts.forEach((code,i)=>new vm.Script(code,{filename:'andalus-inline-'+i+'.js'}));
+          console.log('INLINE_SCRIPT_SYNTAX_VALID',scripts.length);
+          NODE
+          echo "APP_5915_PPSX_DIRECT_LINK_VERIFIED"
