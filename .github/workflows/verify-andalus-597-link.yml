@@ -1,0 +1,30 @@
+name: Verify Andalus Whiteboard 5.9.7 Direct Link
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/verify-andalus-597-link.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify HTTPS page and 5.9.7 features
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL="https://raw.githack.com/Ahmed80ahmed/Ahmed80ahmed/main/alandalus-whiteboard-5-9-7/index.html"
+          curl --location --fail --silent --show-error --retry 5 --retry-delay 2 --max-time 40 --dump-header /tmp/headers.txt "$URL" -o /tmp/page.html
+          grep -qi 'content-type: text/html' /tmp/headers.txt
+          grep -q 'سبورة الأندلس' /tmp/page.html
+          grep -q 'تسجيل الحصة' /tmp/page.html
+          grep -q 'getDisplayMedia' /tmp/page.html
+          grep -q 'docx-preview' /tmp/page.html
+          grep -q 'eduBrowserWin' /tmp/page.html
+          test "$(wc -c < /tmp/page.html)" -gt 570000
+          echo "HTTP_HEADERS"
+          grep -Ei '^(HTTP/|content-type:)' /tmp/headers.txt || true
+          echo "PAGE_SIZE=$(wc -c < /tmp/page.html)"
+          echo "ANDALUS_597_DIRECT_LINK_VERIFIED"
