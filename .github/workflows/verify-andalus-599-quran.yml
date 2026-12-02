@@ -1,0 +1,48 @@
+name: Verify Andalus Quran Teacher 5.9.9 Link and Sources
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/verify-andalus-599-quran.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-web-app:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify public web app and inline JavaScript syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL="https://raw.githack.com/Ahmed80ahmed/Ahmed80ahmed/main/alandalus-whiteboard-5-9-9/index.html"
+          curl -L --fail --silent --show-error --retry 5 --retry-delay 2 --max-time 50 -D /tmp/headers.txt "$URL" -o /tmp/page.html
+          grep -qi 'content-type: text/html' /tmp/headers.txt
+          for term in 'quranStartTeaching()' 'quranApplyFocus' 'quranTargetBBox' 'Minshawy_Teacher_128kbps' 'ar.muhammadayoub' 'quranChangeZoom' 'window.importBoardVideo' 'getDisplayMedia'; do
+            grep -Fq "$term" /tmp/page.html
+          done
+          test "$(wc -c < /tmp/page.html)" -gt 610000
+          node <<'NODE'
+          const fs=require('node:fs'), vm=require('node:vm');
+          const html=fs.readFileSync('/tmp/page.html','utf8');
+          const scripts=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(m=>m[1]).filter(x=>x.trim());
+          if(scripts.length<6)throw Error('Too few scripts');
+          scripts.forEach((x,i)=>new vm.Script(x,{filename:'script_'+i}));
+          console.log('INLINE_SCRIPTS_SYNTAX_OK',scripts.length);
+          NODE
+          echo "PAGE_SIZE_BYTES=$(wc -c < /tmp/page.html)"
+          echo "QURAN_TEACHER_599_WEB_LINK_VERIFIED"
+      - name: Verify Minshawi teacher and Muhammad Ayyoub audio sources (HEAD)
+        shell: bash
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          for URL in \
+            https://everyayah.com/data/Minshawy_Teacher_128kbps/001001.mp3 \
+            https://cdn.islamic.network/quran/audio/128/ar.muhammadayoub/1.mp3 \
+            https://huggingface.co/datasets/maqra-project/mohamed-siddiq-al-minshawi-muallim-128kbps/resolve/main/001001.mp3; do
+            echo "CHECKING: $URL"
+            curl --location --head --fail --silent --show-error --retry 2 --retry-delay 1 --max-time 25 -D /tmp/audio_headers.txt -o /dev/null "$URL"
+            grep -Ei '^(HTTP/|content-type:|content-length:)' /tmp/audio_headers.txt || true
+          done
+          echo "AUDIO_SOURCES_CHECK_COMPLETED"
