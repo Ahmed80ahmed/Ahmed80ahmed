@@ -1,0 +1,38 @@
+name: Verify Andalus Whiteboard 5.9.10 and Recitation Hosts
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/verify-andalus-5910.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify live page, JS, and audio
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL=https://raw.githack.com/Ahmed80ahmed/Ahmed80ahmed/main/alandalus-whiteboard-5-9-10/index.html
+          curl -fLsS --retry 5 --retry-delay 2 --max-time 55 -D /tmp/headers "$URL" -o /tmp/app.html
+          grep -qi 'content-type: text/html' /tmp/headers
+          test "$(wc -c < /tmp/app.html)" -gt 620000
+          for term in quranAudioCandidates qParagraphRepeat quranSettingsDetails quranApplyFocus qTeachingParagraphVerses visibleSlide getDisplayMedia; do grep -Fq "$term" /tmp/app.html; done
+          node -e 'const fs=require("fs"),vm=require("vm");const html=fs.readFileSync("/tmp/app.html","utf8");const ss=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(x=>x[1]).filter(Boolean);if(ss.length<6)process.exit(2);ss.forEach((s,i)=>new vm.Script(s,{filename:"inline"+i}));console.log("JS_OK",ss.length)'
+          good=0
+          for url in \
+            https://cdn.mp3quran.net/verse/data/Mohammad_Auyob_128kbps/001001.mp3 \
+            https://verse.mp3quran.net/data/Mohammad_Auyob_128kbps/001001.mp3 \
+            https://verse.mp3quran.net/data/Muhammad_Ayyoub_128kbps/001001.mp3 \
+            https://everyayah.com/data/Muhammad_Ayyoub_128kbps/001001.mp3 \
+            https://cdn.islamic.network/quran/audio/128/ar.muhammadayoub/1.mp3; do
+            if curl -fLsS --retry 1 --max-time 12 -r 0-2047 "$url" -o /tmp/sample_audio; then
+              bytes=$(wc -c < /tmp/sample_audio)
+              if [ "$bytes" -gt 500 ] && ! head -c 100 /tmp/sample_audio | grep -qi '<html'; then echo "WORKING_AUDIO_SOURCE: $url ($bytes bytes)"; good=$((good+1)); fi
+            fi
+          done
+          echo "AUDIO_SOURCES_WORKING=$good"
+          test "$good" -ge 1
+          echo APP_LINK_AND_AUDIO_VERIFIED
