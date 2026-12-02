@@ -1,0 +1,40 @@
+name: Verify Andalus Whiteboard 5.9.11 Quran Clean View
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/verify-andalus-5911-quran.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check public HTML, cleaned Quran, close button, JavaScript syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL="https://raw.githack.com/Ahmed80ahmed/Ahmed80ahmed/main/alandalus-whiteboard-5-9-11/index.html"
+          curl -L --fail --silent --show-error --retry 5 --retry-delay 2 --max-time 45 --dump-header /tmp/header "$URL" -o /tmp/index.html
+          grep -qi 'content-type: text/html' /tmp/header
+          grep -Fq 'quran-settings-navigation' /tmp/index.html
+          grep -Fq "quranFocusMode='surah'" /tmp/index.html
+          grep -Fq 'quranSearchResults' /tmp/index.html
+          grep -Fq 'quranRefreshFocus' /tmp/index.html
+          grep -Fq 'board-video-close' /tmp/index.html
+          grep -Fq 'panel.remove()' /tmp/index.html
+          grep -Fq 'renderSlideVideos' /tmp/index.html
+          grep -Fq 'getDisplayMedia' /tmp/index.html
+          ! grep -Fq 'المس الآية في المصحف لتبدأ تلاوتها' /tmp/index.html
+          ! grep -Fq '<div class="quran-page-note">رسوم صفحات حفص عن عاصم' /tmp/index.html
+          test "$(wc -c < /tmp/index.html)" -gt 640000
+          node <<'NODE'
+          const fs=require('fs'),vm=require('vm');
+          const html=fs.readFileSync('/tmp/index.html','utf8');
+          const scripts=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(m=>m[1]).filter(t=>t.trim());
+          if(scripts.length<7)throw Error('Expected JS blocks missing: '+scripts.length);
+          scripts.forEach((s,i)=>new vm.Script(s,{filename:'inline-'+i+'.js'}));
+          console.log('INLINE_JAVASCRIPT_VALIDATED',scripts.length);
+          NODE
+          echo "ANDALUS_5911_WEB_DIRECT_LINK_VALIDATED"
